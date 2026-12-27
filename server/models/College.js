@@ -17,11 +17,10 @@ const collegeSchema = new mongoose.Schema(
 );
 
 
-collegeSchema.pre("save", function (next) {
+collegeSchema.pre("save", function () {
   if (this.name) {
     this.slug = slugify(this.name, { lower: true, strict: true });
   }
-  next();
 });
 
 module.exports = mongoose.model("College", collegeSchema);

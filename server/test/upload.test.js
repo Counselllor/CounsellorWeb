@@ -46,7 +46,7 @@ test("PNG reaches the uploader and controller receives the delivery URL", async 
   assert.deepEqual(await response.json(), {
     name: "Example", path: "https://example.test/image/upload/f_auto/v1/test.png", buffered: false,
   });
-  assert.equal(upload.mock.calls[0].arguments[0].folder, "counsellor/colleges");
+  assert.equal(upload.mock.calls[0].arguments[0].folder, "counsellor/testing");
 });
 
 test("image is optional", async (t) => {

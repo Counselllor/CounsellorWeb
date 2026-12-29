@@ -32,7 +32,8 @@ function storeImage(buffer) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream({
       resource_type: "image",
-      folder: "counsellor/colleges",
+      folder:
+      process.env.NODE_ENV === "production" ? "counsellor/colleges" : "counsellor/testing",
       allowed_formats: ["jpg", "jpeg", "png", "webp"],
       transformation: [{ width: 800, height: 600, crop: "limit" }, { quality: "auto" }],
       timeout: 30000,

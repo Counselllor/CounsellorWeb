@@ -64,11 +64,11 @@ const getConversations = async (req, res) => {
  */
 const getOrCreateConversation = async (req, res) => {
     try {
-        const { userId } = req.body;
-
-        if (!userId) {
-            return res.status(400).json({ message: "userId is required" });
+        const rawId = req.body?.userId;
+        if (typeof rawId !== "string" || !/^[0-9a-f]{24}$/i.test(rawId)) {
+            return res.status(400).json({ message: "A valid userId is required" });
         }
+        const userId = rawId.toLowerCase();
 
         if (String(userId) === String(req.user._id)) {
             return res.status(400).json({ message: "Cannot start conversation with yourself" });
@@ -94,25 +94,7 @@ const getOrCreateConversation = async (req, res) => {
             });
         }
 
-        // Sort participant IDs for consistent lookup
-        const participants = [req.user._id, userId].sort((a, b) =>
-            String(a).localeCompare(String(b))
-        );
-
-        // Find existing or create new
-        let conversation = await Conversation.findOne({
-            participants: { $all: participants, $size: 2 },
-        });
-
-        if (!conversation) {
-            conversation = await Conversation.create({
-                participants,
-                unreadCounts: new Map([
-                    [String(req.user._id), 0],
-                    [String(userId), 0],
-                ]),
-            });
-        }
+        const conversation = await Conversation.forPair(req.user._id, userId);
 
         // Populate and return
         const populated = await Conversation.findById(conversation._id)

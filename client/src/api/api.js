@@ -1,7 +1,7 @@
 import axios from "axios";
 
 // Base URL for API - uses environment variable in production
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5000/api"; // Change to your actual API URL
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"; // Change to your actual API URL
 
 // Base URL for socket.io (without /api suffix)
 export const SOCKET_URL = API_BASE_URL.replace("/api", "");

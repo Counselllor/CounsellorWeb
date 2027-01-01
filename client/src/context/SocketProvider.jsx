@@ -154,7 +154,7 @@ function SocketProvider({ children }) {
         });
 
         return socketInstance;
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    }, []);  
 
     // Connect socket when user is logged in
     useEffect(() => {

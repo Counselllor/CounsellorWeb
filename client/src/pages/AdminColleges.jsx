@@ -16,6 +16,7 @@ const FormInput = memo(({ label, name, value, onChange, type = "text", required 
     {type === "textarea" ? (
       <textarea
         value={value}
+        name={name}
         onChange={onChange}
         className="border border-gray-300 p-2 rounded w-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
         rows={3}
@@ -25,6 +26,7 @@ const FormInput = memo(({ label, name, value, onChange, type = "text", required 
     ) : (
       <input
         type={type}
+        name={name}
         value={value}
         onChange={onChange}
         className="border border-gray-300 p-2 rounded w-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"

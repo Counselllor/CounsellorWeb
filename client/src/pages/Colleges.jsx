@@ -40,7 +40,7 @@ function Colleges() {
 
   // Filter and sort colleges
   const filteredColleges = useMemo(() => {
-    let filtered = colleges.filter((col) => {
+    const filtered = colleges.filter((col) => {
       const matchesSearch = col.name.toLowerCase().includes(search.toLowerCase()) ||
         col.location?.toLowerCase().includes(search.toLowerCase());
       const matchesLocation = filterLocation === "all" || col.location === filterLocation;

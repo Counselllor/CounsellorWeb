@@ -245,28 +245,7 @@ const forgotPassword = async (req, res) => {
 
       await user.save();
 
-      // ─── EMAIL INTEGRATION POINT ───────────────────────────────
-      // In production, replace this console.log with nodemailer:
-      //
-      //   const transporter = nodemailer.createTransport({
-      //     host: process.env.SMTP_HOST,
-      //     port: process.env.SMTP_PORT,
-      //     auth: {
-      //       user: process.env.SMTP_USER,
-      //       pass: process.env.SMTP_PASS,
-      //     },
-      //   });
-      //
-      //   await transporter.sendMail({
-      //     from: '"Counsellor App" <noreply@counsellor.com>',
-      //     to: user.email,
-      //     subject: "Password Reset Request",
-      //     html: `<p>Click <a href="${resetUrl}">here</a> to reset your password. Link expires in 1 hour.</p>`,
-      //   });
-      // ──────────────────────────────────────────────────────────
-
-      const resetUrl = `${process.env.CLIENT_ORIGIN || "http://localhost:3000"}/reset-password/${resetToken}`;
-      console.log(`🔐 Password reset URL for ${user.email}: ${resetUrl}`);
+      // Deliver via a configured mail provider only. Never log the reset link.
     }
 
     // ALWAYS return success — prevents user enumeration
@@ -276,7 +255,7 @@ const forgotPassword = async (req, res) => {
         "If an account with that email exists, a password reset link has been sent.",
     });
   } catch (err) {
-    console.error("Forgot password error:", err.message);
+    console.error("Forgot password request failed");
     res.status(500).json({ message: "Error processing password reset request" });
   }
 };
@@ -291,8 +270,7 @@ const forgotPassword = async (req, res) => {
  * @access  Public
  *
  * SECURITY DECISIONS:
- * 1. Token is received as URL param (not query string) — prevents
- *    accidental logging in server access logs / analytics
+ * 1. The URL contains a token. Redact the path in access logs and analytics.
  * 2. New password is sent in POST body — never in URL
  * 3. Token fields are cleared after successful reset — single-use only
  * 4. Uses bcrypt with salt factor 12 — same strength as registration
@@ -337,7 +315,7 @@ const resetPassword = async (req, res) => {
 
     res.json({ message: "Password has been reset successfully. You can now log in." });
   } catch (err) {
-    console.error("Reset password error:", err.message);
+    console.error("Password reset failed");
     res.status(500).json({ message: "Error resetting password" });
   }
 };

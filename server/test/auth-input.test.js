@@ -67,3 +67,35 @@ test("login supports email and username and preserves generic failure", async t 
     { email: registration.email }, { username: registration.username },
   ]);
 });
+
+const { forgotPassword, resetPassword } = require("../controllers/authController");
+
+test("reset requests keep email and reset link out of logs and responses", async t => {
+  const log = t.mock.method(console, "log", () => {});
+  const error = t.mock.method(console, "error", () => {});
+  const user = { email: registration.email, save: async () => {} };
+  const lookup = t.mock.method(User, "findOne", async () => user);
+  const known = response();
+  await forgotPassword({ body: { email: user.email } }, known);
+  assert.match(user.resetPasswordToken, /^[a-f0-9]{64}$/);
+  lookup.mock.mockImplementation(async () => null);
+  const unknown = response();
+  await forgotPassword({ body: { email: "unknown@example.com" } }, unknown);
+  assert.deepEqual(known.data, unknown.data);
+  assert.doesNotMatch(JSON.stringify(known.data), /@|reset-password|[a-f0-9]{64}/);
+  assert.equal(log.mock.callCount() + error.mock.callCount(), 0);
+});
+
+test("reset handlers never log raw database errors", async t => {
+  const error = t.mock.method(console, "error", () => {});
+  t.mock.method(User, "findOne", () => { throw new Error("private@example.com test-token"); });
+  for (const handler of [forgotPassword, resetPassword]) {
+    const res = response();
+    await handler({ body: registration, params: { token: "test-token" } }, res);
+    assert.equal(res.code, 500);
+    assert.doesNotMatch(JSON.stringify(res.data), /private@example.com|test-token/);
+  }
+  for (const call of error.mock.calls) {
+    assert.doesNotMatch(JSON.stringify(call.arguments), /private@example.com|test-token/);
+  }
+});

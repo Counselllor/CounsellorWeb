@@ -28,6 +28,7 @@ const handleValidationErrors = (req, res, next) => {
  */
 const validateRegister = [
     body("name")
+        .isString().withMessage("name must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Name is required")
@@ -36,6 +37,7 @@ const validateRegister = [
         .escape(),
 
     body("email")
+        .isString().withMessage("email must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Email is required")
@@ -44,6 +46,7 @@ const validateRegister = [
         .normalizeEmail(),
 
     body("username")
+        .isString().withMessage("username must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Username is required")
@@ -53,6 +56,7 @@ const validateRegister = [
         .withMessage("Username can only contain letters, numbers, and underscores"),
 
     body("password")
+        .isString().withMessage("password must be a string").bail()
         .notEmpty()
         .withMessage("Password is required")
         .isLength({ min: 8 })
@@ -61,6 +65,7 @@ const validateRegister = [
         .withMessage("Password must contain uppercase, lowercase, and number"),
 
     body("college")
+        .isString().withMessage("college must be a string").bail()
         .notEmpty()
         .withMessage("College is required")
         .isMongoId()
@@ -75,6 +80,7 @@ const validateRegister = [
 const validateLogin = [
     body("email")
         .optional()
+        .isString().withMessage("email must be a string").bail()
         .trim()
         .isEmail()
         .withMessage("Invalid email format")
@@ -82,15 +88,18 @@ const validateLogin = [
 
     body("username")
         .optional()
+        .isString().withMessage("username must be a string").bail()
         .trim()
         .isLength({ min: 3, max: 30 })
         .withMessage("Username must be 3-30 characters"),
 
-    body("password").notEmpty().withMessage("Password is required"),
+    body("password")
+        .isString().withMessage("password must be a string").bail()
+        .notEmpty().withMessage("Password is required"),
 
     // Custom validation: require either email or username
     body().custom((value, { req }) => {
-        if (!req.body.email && !req.body.username) {
+        if (!req.body?.email && !req.body?.username) {
             throw new Error("Email or username is required");
         }
         return true;
@@ -105,6 +114,7 @@ const validateLogin = [
 const validateProfileUpdate = [
     body("name")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ min: 2, max: 100 })
         .withMessage("Name must be 2-100 characters")
@@ -112,18 +122,21 @@ const validateProfileUpdate = [
 
     body("bio")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 500 })
         .withMessage("Bio must be less than 500 characters"),
 
     body("course")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 100 })
         .withMessage("Course must be less than 100 characters"),
 
     body("year")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 20 })
         .withMessage("Year must be less than 20 characters"),
@@ -135,6 +148,7 @@ const validateProfileUpdate = [
 
     body("skills.*")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 50 })
         .withMessage("Each skill must be less than 50 characters"),
@@ -220,26 +234,31 @@ const validateConnectionRequest = [
 const validateUserQuery = [
     query("page")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isInt({ min: 1 })
         .withMessage("Page must be a positive integer"),
 
     query("limit")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isInt({ min: 1, max: 100 })
         .withMessage("Limit must be 1-100"),
 
     query("role")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isIn(["user", "counsellor", "admin"])
         .withMessage("Invalid role"),
 
     query("college")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isMongoId()
         .withMessage("Invalid college ID"),
 
     query("search")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .trim()
         .isLength({ max: 100 })
         .withMessage("Search query too long"),

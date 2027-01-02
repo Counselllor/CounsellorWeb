@@ -22,6 +22,9 @@ const conversationSchema = new mongoose.Schema(
             },
         ],
 
+        // Internal key for one unordered pair. Keep it out of API projections.
+        conversationKey: { type: String, select: false },
+
         // Denormalized last message for sidebar preview
         // WHY denormalize? Avoids a JOIN/populate for every conversation in the list.
         // Trade-off: updated on every message send (write amplification — acceptable at this scale)
@@ -46,15 +49,50 @@ const conversationSchema = new mongoose.Schema(
 // Find all conversations for a user (sidebar query)
 conversationSchema.index({ participants: 1 });
 
-// Unique pair — prevent duplicate conversations between same two users
-// NOTE: participants must be sorted before insertion to make this work
+// Existing unkeyed conversations remain readable until separately backfilled.
 conversationSchema.index(
-    { participants: 1 },
-    {
-        unique: true,
-        partialFilterExpression: { "participants.1": { $exists: true } },
-    }
+    { conversationKey: 1 },
+    { unique: true, partialFilterExpression: { conversationKey: { $type: "string" } } }
 );
+
+function pairKey(ids) {
+    if (ids.length !== 2 || !ids.every(id => mongoose.isObjectIdOrHexString(id))) {
+        throw new Error("Expected two valid participant IDs");
+    }
+    const pair = ids.map(id => String(id).toLowerCase()).sort();
+    if (pair[0] === pair[1]) throw new Error("Participants must be distinct");
+    return pair.join(":");
+}
+
+conversationSchema.pre("validate", function () {
+    this.conversationKey = pairKey(this.participants);
+});
+
+conversationSchema.statics.forPair = async function (first, second) {
+    const conversationKey = pairKey([first, second]);
+    const participants = conversationKey.split(":");
+    // Wait for Mongoose's default index build before accepting concurrent writes.
+    await this.init();
+    const existing = await this.findOne({ conversationKey }) ||
+        await this.findOne({
+            conversationKey: null,
+            participants: { $all: participants, $size: 2 },
+        });
+    if (existing) return existing;
+
+    try {
+        return await this.create({
+            participants,
+            unreadCounts: new Map(participants.map(id => [id, 0])),
+        });
+    } catch (error) {
+        // A simultaneous request may have inserted the same pair first.
+        if (error.code !== 11000 || error.keyPattern?.conversationKey !== 1) throw error;
+        const winner = await this.findOne({ conversationKey });
+        if (!winner) throw error;
+        return winner;
+    }
+};
 
 // Sort conversations by most recent activity
 conversationSchema.index({ updatedAt: -1 });

@@ -28,6 +28,7 @@ const handleValidationErrors = (req, res, next) => {
  */
 const validateRegister = [
     body("name")
+        .isString().withMessage("name must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Name is required")
@@ -36,6 +37,7 @@ const validateRegister = [
         .escape(),
 
     body("email")
+        .isString().withMessage("email must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Email is required")
@@ -44,6 +46,7 @@ const validateRegister = [
         .normalizeEmail(),
 
     body("username")
+        .isString().withMessage("username must be a string").bail()
         .trim()
         .notEmpty()
         .withMessage("Username is required")
@@ -53,6 +56,7 @@ const validateRegister = [
         .withMessage("Username can only contain letters, numbers, and underscores"),
 
     body("password")
+        .isString().withMessage("password must be a string").bail()
         .notEmpty()
         .withMessage("Password is required")
         .isLength({ min: 8 })
@@ -61,6 +65,7 @@ const validateRegister = [
         .withMessage("Password must contain uppercase, lowercase, and number"),
 
     body("college")
+        .isString().withMessage("college must be a string").bail()
         .notEmpty()
         .withMessage("College is required")
         .isMongoId()
@@ -75,6 +80,7 @@ const validateRegister = [
 const validateLogin = [
     body("email")
         .optional()
+        .isString().withMessage("email must be a string").bail()
         .trim()
         .isEmail()
         .withMessage("Invalid email format")
@@ -82,15 +88,18 @@ const validateLogin = [
 
     body("username")
         .optional()
+        .isString().withMessage("username must be a string").bail()
         .trim()
         .isLength({ min: 3, max: 30 })
         .withMessage("Username must be 3-30 characters"),
 
-    body("password").notEmpty().withMessage("Password is required"),
+    body("password")
+        .isString().withMessage("password must be a string").bail()
+        .notEmpty().withMessage("Password is required"),
 
     // Custom validation: require either email or username
     body().custom((value, { req }) => {
-        if (!req.body.email && !req.body.username) {
+        if (!req.body?.email && !req.body?.username) {
             throw new Error("Email or username is required");
         }
         return true;

@@ -44,23 +44,29 @@ const getMe = async (req, res) => {
  */
 const registerUser = async (req, res) => {
   try {
-    const { name, email, username, password, college } = req.body;
+    const { name, email, username, password, college } = req.body ?? {};
 
     // Check required fields
-    if (!name || !email || !password || !college) {
+    if (
+      typeof name !== "string" || !name.trim() ||
+      typeof email !== "string" || !email.trim() ||
+      typeof username !== "string" || !username.trim() ||
+      typeof password !== "string" || !password ||
+      typeof college !== "string" || !college.trim()
+    ) {
       return res.status(400).json({
         message: "Please provide all required fields",
       });
     }
 
     // Check if email already exists
-    const emailExists = await User.findOne({ email: email.toLowerCase() });
+    const emailExists = await User.findOne({ email: email.trim().toLowerCase() });
     if (emailExists) {
       return res.status(400).json({ message: "Email already registered" });
     }
 
     // Check if username already exists
-    const usernameExists = await User.findOne({ username });
+    const usernameExists = await User.findOne({ username: username.trim() });
     if (usernameExists) {
       return res.status(400).json({ message: "Username already taken" });
     }
@@ -105,21 +111,28 @@ const registerUser = async (req, res) => {
  */
 const loginUser = async (req, res) => {
   try {
-    const { email, username, password } = req.body;
+    const { email, username, password } = req.body ?? {};
 
     // Validate input
-    if (!password || (!email && !username)) {
+    if (
+      typeof password !== "string" || !password ||
+      (email !== undefined && typeof email !== "string") ||
+      (username !== undefined && typeof username !== "string")
+    ) {
+      return res.status(400).json({ message: "Invalid login fields" });
+    }
+    const loginEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const loginName = typeof username === "string" ? username.trim() : "";
+    if (!loginEmail && !loginName) {
       return res.status(400).json({
         message: "Email/Username and password are required",
       });
     }
 
     // Find user by email or username
-    const query = email
-      ? { email: email.toLowerCase() }
-      : { username };
-
-    const user = await User.findOne(query);
+    const user = loginEmail
+      ? await User.findOne({ email: loginEmail })
+      : await User.findOne({ username: loginName });
 
     if (!user) {
       return res.status(401).json({ message: "Invalid credentials" });

@@ -14,6 +14,7 @@
 const ConnectionRequest = require("../models/ConnectionRequest");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
+const requestObjectId = require("../utils/requestObjectId");
 
 /**
  * Helper: Create notification and emit via Socket.IO
@@ -53,10 +54,17 @@ const createAndEmitNotification = async ({ recipientId, senderId, type, message,
  */
 const sendRequest = async (req, res) => {
   try {
-    const { to, level } = req.body;
+    const to = requestObjectId(req.body?.to);
+    if (!to) return res.status(400).json({ message: "Invalid recipient ID" });
+    const { level: rawLevel = 0 } = req.body;
+    const level = typeof rawLevel === "string" && /^[0-5]$/.test(rawLevel)
+      ? Number(rawLevel) : rawLevel;
+    if (!Number.isInteger(level) || level < 0 || level > 5) {
+      return res.status(400).json({ message: "Invalid connection level" });
+    }
 
     // Prevent self-connection
-    if (String(to) === String(req.user._id)) {
+    if (to.equals(req.user._id)) {
       return res.status(400).json({ message: "Cannot send request to yourself" });
     }
 
@@ -86,7 +94,7 @@ const sendRequest = async (req, res) => {
         existing.from = req.user._id;
         existing.to = to;
         existing.status = "pending";
-        existing.level = level || 0;
+        existing.level = level;
         await existing.save();
 
         // Create notification for re-sent request
@@ -108,7 +116,7 @@ const sendRequest = async (req, res) => {
     const request = await ConnectionRequest.create({
       from: req.user._id,
       to,
-      level: level || 0,
+      level,
     });
 
     // Create & emit notification to recipient
@@ -141,7 +149,9 @@ const sendRequest = async (req, res) => {
  */
 const acceptRequest = async (req, res) => {
   try {
-    const request = await ConnectionRequest.findById(req.params.id);
+    const id = requestObjectId(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid request ID" });
+    const request = await ConnectionRequest.findById(id);
     if (!request) {
       return res.status(404).json({ message: "Request not found" });
     }
@@ -182,7 +192,9 @@ const acceptRequest = async (req, res) => {
  */
 const rejectRequest = async (req, res) => {
   try {
-    const request = await ConnectionRequest.findById(req.params.id);
+    const id = requestObjectId(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid request ID" });
+    const request = await ConnectionRequest.findById(id);
     if (!request) {
       return res.status(404).json({ message: "Request not found" });
     }
@@ -228,9 +240,23 @@ const getRequests = async (req, res) => {
       $or: [{ from: req.user._id }, { to: req.user._id }],
     };
 
-    // Optional status filter
-    if (req.query.status && ["pending", "accepted", "rejected"].includes(req.query.status)) {
-      filter.status = req.query.status;
+    // Keep the unfiltered view scoped to the signed-in user.
+    switch (req.query.status) {
+      case undefined:
+      case "":
+      case "all":
+        break;
+      case "pending":
+        filter.status = "pending";
+        break;
+      case "accepted":
+        filter.status = "accepted";
+        break;
+      case "rejected":
+        filter.status = "rejected";
+        break;
+      default:
+        return res.status(400).json({ message: "Invalid connection status" });
     }
 
     const requests = await ConnectionRequest.find(filter)

@@ -13,6 +13,7 @@ const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
 const ConnectionRequest = require("../models/ConnectionRequest");
 const User = require("../models/User");
+const requestObjectId = require("../utils/requestObjectId");
 
 /**
  * GET /api/messages/conversations
@@ -64,13 +65,12 @@ const getConversations = async (req, res) => {
  */
 const getOrCreateConversation = async (req, res) => {
     try {
-        const rawId = req.body?.userId;
-        if (typeof rawId !== "string" || !/^[0-9a-f]{24}$/i.test(rawId)) {
+        const userId = requestObjectId(req.body?.userId);
+        if (!userId) {
             return res.status(400).json({ message: "A valid userId is required" });
         }
-        const userId = rawId.toLowerCase();
 
-        if (String(userId) === String(req.user._id)) {
+        if (userId.equals(req.user._id)) {
             return res.status(400).json({ message: "Cannot start conversation with yourself" });
         }
 
@@ -124,7 +124,10 @@ const getOrCreateConversation = async (req, res) => {
  */
 const getMessages = async (req, res) => {
     try {
-        const { conversationId } = req.params;
+        const conversationId = requestObjectId(req.params.conversationId);
+        if (!conversationId) {
+            return res.status(400).json({ message: "Invalid conversation ID" });
+        }
         const page = Math.max(1, parseInt(req.query.page) || 1);
         const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
         const skip = (page - 1) * limit;
@@ -172,10 +175,13 @@ const getMessages = async (req, res) => {
  */
 const sendMessage = async (req, res) => {
     try {
-        const { conversationId } = req.params;
-        const { text } = req.body;
+        const conversationId = requestObjectId(req.params.conversationId);
+        if (!conversationId) {
+            return res.status(400).json({ message: "Invalid conversation ID" });
+        }
+        const text = req.body?.text;
 
-        if (!text || !text.trim()) {
+        if (typeof text !== "string" || !text.trim()) {
             return res.status(400).json({ message: "Message text is required" });
         }
 
@@ -227,7 +233,7 @@ const sendMessage = async (req, res) => {
             if (io) {
                 io.to(`user:${recipientId}`).emit("dm:receive", {
                     message: populated,
-                    conversationId,
+                    conversationId: conversationId.toHexString(),
                 });
             }
         } catch (e) {
@@ -248,7 +254,10 @@ const sendMessage = async (req, res) => {
  */
 const markConversationRead = async (req, res) => {
     try {
-        const { conversationId } = req.params;
+        const conversationId = requestObjectId(req.params.conversationId);
+        if (!conversationId) {
+            return res.status(400).json({ message: "Invalid conversation ID" });
+        }
 
         // Verify user is a participant
         const conversation = await Conversation.findOne({
@@ -283,7 +292,7 @@ const markConversationRead = async (req, res) => {
             const { io } = require("../server");
             if (io) {
                 io.to(`user:${otherUserId}`).emit("dm:read", {
-                    conversationId,
+                    conversationId: conversationId.toHexString(),
                     readBy: req.user._id,
                 });
             }

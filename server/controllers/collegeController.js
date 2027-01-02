@@ -5,6 +5,8 @@
 
 const College = require("../models/College");
 const slugify = require("slugify");
+const { body: bodyField } = require("express-validator");
+const requestObjectId = require("../utils/requestObjectId");
 
 // ===========================================
 // GET ALL COLLEGES
@@ -108,6 +110,52 @@ const addCollege = async (req, res) => {
 // UPDATE COLLEGE
 // ===========================================
 
+const editable = [
+  "name", "location", "address", "description", "email", "phone", "websiteUrl", "imageUrl",
+];
+
+function isWebUrl(text) {
+  try {
+    const url = new URL(text);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+// Accept partial edits and image-only uploads. Never copy arbitrary request keys.
+async function collegeChanges(body = {}, file) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  if (Object.keys(body).some(key => !editable.includes(key))) return null;
+
+  const fields = {};
+  for (const key of editable) {
+    if (!Object.hasOwn(body, key)) continue;
+    if (typeof body[key] !== "string") return null;
+    fields[key] = body[key].trim();
+  }
+  if (file) {
+    if (typeof file.path !== "string" || !isWebUrl(file.path)) return null;
+    fields.imageUrl = file.path;
+  }
+  if (!Object.keys(fields).length) return null;
+  if (fields.name !== undefined) {
+    if (fields.name.length < 2 || fields.name.length > 200) return null;
+    fields.slug = slugify(fields.name, { lower: true, strict: true });
+    if (!fields.slug) return null;
+  }
+  if (fields.location !== undefined && (!fields.location || fields.location.length > 200)) return null;
+  if (fields.description?.length > 2000) return null;
+  if (fields.email) {
+    const result = await bodyField("email").isEmail().run({ body: fields });
+    if (!result.isEmpty()) return null;
+  }
+  if (fields.phone && !/^[+]?[\d\s()-]{10,20}$/.test(fields.phone)) return null;
+  if (fields.websiteUrl && !isWebUrl(fields.websiteUrl)) return null;
+  if (fields.imageUrl && !isWebUrl(fields.imageUrl)) return null;
+  return fields;
+}
+
 /**
  * Update a college by ID
  * @route   PUT /api/colleges/:id
@@ -115,21 +163,17 @@ const addCollege = async (req, res) => {
  */
 const updateCollege = async (req, res) => {
   try {
-    const updateData = { ...req.body };
+    const id = requestObjectId(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid college ID" });
 
-    // If new image was uploaded, use Cloudinary URL
-    if (req.file) {
-      updateData.imageUrl = req.file.path;
-    }
-
-    // Update slug if name changed
-    if (updateData.name) {
-      updateData.slug = slugify(updateData.name, { lower: true, strict: true });
+    const fields = await collegeChanges(req.body, req.file);
+    if (!fields) {
+      return res.status(400).json({ message: "Invalid or empty college update" });
     }
 
     const college = await College.findByIdAndUpdate(
-      req.params.id,
-      updateData,
+      id,
+      { $set: fields },
       { new: true, runValidators: true }
     );
 
@@ -139,7 +183,13 @@ const updateCollege = async (req, res) => {
 
     res.json(college);
   } catch (err) {
-    console.error("Error updating college:", err.message);
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "College name already in use" });
+    }
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ message: "Invalid college details" });
+    }
+    console.error("Error updating college");
     res.status(500).json({ message: "Error updating college" });
   }
 };

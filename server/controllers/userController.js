@@ -5,20 +5,34 @@
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 
+const { collegeId, courseName, roles, profileFields } = require("../utils/userInput");
+
 const getAllUsers = async (req, res) => {
   try {
     const { role, college, course, search, page = 1, limit = 50 } = req.query;
     const query = {};
-    
-    if (role) query.role = role;
-    if (college) query.college = college;
-    if (course) query.course = course;
-    
-    if (search) {
+    if (role !== undefined) {
+      if (!roles.has(role)) return res.status(400).json({ message: "Invalid role" });
+      query.role = String(role);
+    }
+    if (college !== undefined) {
+      query.college = collegeId(college);
+      if (!query.college) return res.status(400).json({ message: "Invalid college ID" });
+    }
+    const selectedCourse = courseName(course);
+    if (selectedCourse === null) return res.status(400).json({ message: "Invalid course" });
+    if (selectedCourse) query.course = selectedCourse;
+
+    if (search !== undefined && (typeof search !== "string" || search.length > 100)) {
+      return res.status(400).json({ message: "Invalid search" });
+    }
+    if (search && search.trim()) {
+      // Match literal text, including dots in email addresses.
+      const pattern = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } }
+        { name: { $regex: pattern, $options: "i" } },
+        { username: { $regex: pattern, $options: "i" } },
+        { email: { $regex: pattern, $options: "i" } }
       ];
     }
 
@@ -63,11 +77,9 @@ const getUserById = async (req, res) => {
 
 const updateUserProfile = async (req, res) => {
   try {
-    const updates = req.body;
+    const updates = profileFields(req.body);
+    if (!updates) return res.status(400).json({ message: "Invalid profile fields" });
     const userId = req.user._id;
-
-    delete updates.role;
-    delete updates.password;
 
     const updatedUser = await User.findByIdAndUpdate(
       userId,
@@ -91,7 +103,10 @@ const updateUserProfile = async (req, res) => {
 const updateUserById = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    // The route also requires the adminOnly middleware.
+    if (req.user?.role !== "admin") return res.status(403).json({ message: "Admin required" });
+    const updates = profileFields(req.body, true);
+    if (!updates) return res.status(400).json({ message: "Invalid account fields" });
 
     if (updates.password) {
       const salt = await bcrypt.genSalt(10);

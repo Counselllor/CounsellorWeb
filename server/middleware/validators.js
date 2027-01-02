@@ -114,6 +114,7 @@ const validateLogin = [
 const validateProfileUpdate = [
     body("name")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ min: 2, max: 100 })
         .withMessage("Name must be 2-100 characters")
@@ -121,18 +122,21 @@ const validateProfileUpdate = [
 
     body("bio")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 500 })
         .withMessage("Bio must be less than 500 characters"),
 
     body("course")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 100 })
         .withMessage("Course must be less than 100 characters"),
 
     body("year")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 20 })
         .withMessage("Year must be less than 20 characters"),
@@ -144,6 +148,7 @@ const validateProfileUpdate = [
 
     body("skills.*")
         .optional()
+        .isString().withMessage("Expected text").bail()
         .trim()
         .isLength({ max: 50 })
         .withMessage("Each skill must be less than 50 characters"),
@@ -229,26 +234,31 @@ const validateConnectionRequest = [
 const validateUserQuery = [
     query("page")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isInt({ min: 1 })
         .withMessage("Page must be a positive integer"),
 
     query("limit")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isInt({ min: 1, max: 100 })
         .withMessage("Limit must be 1-100"),
 
     query("role")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isIn(["user", "counsellor", "admin"])
         .withMessage("Invalid role"),
 
     query("college")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .isMongoId()
         .withMessage("Invalid college ID"),
 
     query("search")
         .optional()
+        .isString().withMessage("Expected a single value").bail()
         .trim()
         .isLength({ max: 100 })
         .withMessage("Search query too long"),
